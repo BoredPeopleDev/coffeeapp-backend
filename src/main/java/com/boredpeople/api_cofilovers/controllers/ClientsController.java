@@ -1,5 +1,6 @@
 package com.boredpeople.api_cofilovers.controllers;
 
+import com.boredpeople.api_cofilovers.models.dto.LealtadClientInfoResponse;
 import com.boredpeople.api_cofilovers.models.dto.LoginClienteRequest;
 import com.boredpeople.api_cofilovers.models.dto.LoginClienteResponse;
 import com.boredpeople.api_cofilovers.models.dto.RegistroClienteRequest;
@@ -10,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/clientes")
@@ -22,7 +24,7 @@ public class ClientsController {
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginClienteRequest request) {
         try {
-            LoginClienteResponse response = dataServices.loginClientes(request.getCorreo(), request.getPassword());
+            LoginClienteResponse response = dataServices.loginClientes(request.correo(), request.password());
             return ResponseEntity.ok(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", e.getMessage()));
@@ -38,6 +40,16 @@ public class ClientsController {
             return ResponseEntity.status(HttpStatus.CREATED).body(response);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
+        }
+    }
+
+    @GetMapping("{id}/lealtad")
+    public ResponseEntity<?> obtenerLealtad(@PathVariable UUID id) {
+        try {
+            LealtadClientInfoResponse response = dataServices.obtenerLealtad(id);
+            return ResponseEntity.ok(response);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", e.getMessage()));
         }
     }
 }

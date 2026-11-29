@@ -2,6 +2,7 @@ package com.boredpeople.api_cofilovers.services;
 
 
 import com.boredpeople.api_cofilovers.models.Clientes;
+import com.boredpeople.api_cofilovers.models.dto.LealtadClientInfoResponse;
 import com.boredpeople.api_cofilovers.models.dto.LoginClienteResponse;
 import com.boredpeople.api_cofilovers.repositories.ClientesRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 public class DataServices {
@@ -24,7 +26,7 @@ public class DataServices {
             throw new IllegalArgumentException("Contraseña incorrecta");
         }
 
-        return new LoginClienteResponse("Bienvenido, " + clientes.getCliNombre(), clientes.getCliNombre(), clientes.getCliCorreo());
+        return new LoginClienteResponse(clientes.getCliId(), "Bienvenido, " + clientes.getCliNombre(), clientes.getCliNombre(), clientes.getCliCorreo());
     }
 
     //Registrar clientes
@@ -41,7 +43,14 @@ public class DataServices {
         // 3. Guardar (PrePersist rellena id, qr, creadoEn)
         Clientes guardado = clientesRepository.save(clientes);
 
-        return new LoginClienteResponse("Cliente registrado correctamente", guardado.getCliNombre(), guardado.getCliCorreo());
+        return new LoginClienteResponse(guardado.getCliId(), "Cliente registrado correctamente", guardado.getCliNombre(), guardado.getCliCorreo());
     }
+
+    //devuelve informacion del cliente para mapear en tab perfil
+    public LealtadClientInfoResponse obtenerLealtad(UUID clienteId) {
+        return clientesRepository.findLealtadByClienteId(clienteId)
+                .orElseThrow(() -> new IllegalArgumentException("Cliente no encontrado o inactivo"));
+    }
+
 
 }
