@@ -1,47 +1,102 @@
 package com.boredpeople.api_cofilovers.services;
 
 
-import com.boredpeople.api_cofilovers.models.Clientes;
-import com.boredpeople.api_cofilovers.models.dto.LoginClienteResponse;
-import com.boredpeople.api_cofilovers.repositories.ClientesRepository;
+import com.boredpeople.api_cofilovers.models.*;
+import com.boredpeople.api_cofilovers.models.dto.*;
+import com.boredpeople.api_cofilovers.repositories.*;
+import jakarta.transaction.Transactional;
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
+import java.util.UUID;
 
 @Service
+@RequiredArgsConstructor
+
 public class DataServices {
-    @Autowired
-    public ClientesRepository clientesRepository;
+
+    private final ClientesRepository clientesRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final RolRepository rolRepository;
+    private final AdministradorRepository administradorRepository;
+    private final GerenteRepository gerenteRepository;
+    private final EmpleadoRepository empleadoRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public LoginClienteResponse loginClientes(String correo, String password) {
-        Clientes clientes = clientesRepository.findByCliCorreoAndCliEliminadoEnIsNullAndCliActivo(correo, "T").orElseThrow(() -> new IllegalArgumentException("Correo no registrado o cuenta inactiva"));
+    public AuthResponse login(LoginRequest request) {
+        String identificador = request.correo().trim().toLowerCase();
 
-        if (clientes.getCliPasswordHash() == null || !passwordEncoder.matches(password, clientes.getCliPasswordHash())) {
+        Usuario usuario = usuarioRepository.findByIdentificadorIgnoreCaseAndEliminadoEnIsNull(identificador).orElseThrow(() -> new IllegalArgumentException("Usuario no encontrado"));
+        String rolNombre = usuario.getRol().getNombre().toUpperCase();
+        UUID perfilId = usuario.getId();
+        String nombreMostrar;
+
+        switch (rolNombre) {
+            case "CLIENTE" -> {
+                Clientes cliente = clientesRepository.findByUsuarioId(usuario.getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Perfil de cliente no encontrado"));
+                perfilId = cliente.getCliId(); // ajusta al nombre exacto de tu getter en Clientes
+                nombreMostrar = cliente.getCliNombre();
+            }
+            case "ADMIN" -> nombreMostrar = administradorRepository.findByUsuarioId(usuario.getId())
+                    .map(Administrador::getNombre)
+                    .orElse(usuario.getIdentificador());
+            case "GERENTE" -> nombreMostrar = gerenteRepository.findByUsuarioId(usuario.getId())
+                    .map(Gerente::getNombre)
+                    .orElse(usuario.getIdentificador());
+            case "EMPLEADO" -> nombreMostrar = empleadoRepository.findByUsuarioId(usuario.getId())
+                    .map(Empleados::getNombre)
+                    .orElse(usuario.getIdentificador());
+            default -> nombreMostrar = usuario.getIdentificador();
+        }
+
+        if (!"T".equalsIgnoreCase(usuario.getActivo())) {
+            throw new IllegalArgumentException("La cuenta está inactiva");
+        }
+
+        if (!passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
             throw new IllegalArgumentException("Contraseña incorrecta");
         }
 
-        return new LoginClienteResponse("Bienvenido, " + clientes.getCliNombre(), clientes.getCliNombre(), clientes.getCliCorreo());
+        return new AuthResponse(perfilId, "Bienvenido, " + nombreMostrar, nombreMostrar, usuario.getIdentificador(), rolNombre);
     }
 
-    //Registrar clientes
-    public LoginClienteResponse registrar(String nombre, String correo, String password) {
-        // 1. Validar que el correo no exista ya
-        boolean existe = clientesRepository.existsByCliCorreo(correo);
-        if (existe) {
+    @Transactional
+    public AuthResponse registrarCliente(RegisterRequest request) {
+        String correoLimpio = request.correo().trim().toLowerCase();
+        String nombreLimpio = request.nombre().trim();
+
+        if (usuarioRepository.existsByIdentificadorIgnoreCaseAndEliminadoEnIsNull(correoLimpio)) {
             throw new IllegalArgumentException("El correo ya está registrado");
         }
 
-        // 2. Crear el cliente con la contraseña HASHEADA (nunca en texto plano)
-        Clientes clientes = Clientes.builder().cliNombre(nombre).cliCorreo(correo).cliPasswordHash(passwordEncoder.encode(password)).cliPuntosAcumulados(0).cliActivo("T").build();
+        Rol rolCliente = rolRepository.findByNombre("CLIENTE").orElseThrow(() -> new IllegalStateException("Rol CLIENTE no configurado en BD"));
 
-        // 3. Guardar (PrePersist rellena id, qr, creadoEn)
-        Clientes guardado = clientesRepository.save(clientes);
+        String hash = passwordEncoder.encode(request.password());
 
-        return new LoginClienteResponse("Cliente registrado correctamente", guardado.getCliNombre(), guardado.getCliCorreo());
+        Usuario usuarioGuardado = usuarioRepository.save(
+                Usuario.builder()
+                        .rol(rolCliente)
+                        .nombre(nombreLimpio)
+                        .identificador(correoLimpio)
+                        .passwordHash(hash)
+                        .build()
+        );
+
+        Clientes nuevoCliente = new Clientes();
+        nuevoCliente.setUsuario(usuarioGuardado);
+        nuevoCliente.setCliNombre(nombreLimpio);
+        nuevoCliente.setCliCorreo(correoLimpio);
+        nuevoCliente.setCliPasswordHash(hash);
+        nuevoCliente.setCliActivo("T");
+
+        Clientes clienteGuardado = clientesRepository.save(nuevoCliente);
+
+        return new AuthResponse(clienteGuardado.getCliId(), "Bienvenido, " + clienteGuardado.getCliNombre(), clienteGuardado.getCliCorreo(), usuarioGuardado.getIdentificador(), rolCliente.getNombre());
     }
+
 
 }
