@@ -12,6 +12,9 @@ import java.util.UUID;
 
 @Repository
 public interface ClientesRepository extends JpaRepository<Clientes, UUID> {
+
+    Optional<Clientes> findByUsuarioId(UUID usuarioId);
+
     //Validar inicio de sesion
     Optional<Clientes> findByCliCorreoAndCliEliminadoEnIsNullAndCliActivo(
             String cliCorreo, String cliActivo);

@@ -9,12 +9,13 @@ import lombok.NoArgsConstructor;
 import java.time.OffsetDateTime;
 import java.util.UUID;
 
+
 @Entity
 @Table(name = "clientes", schema = "public")
-@Data
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@Data
 public class Clientes {
 
     @Id
@@ -61,4 +62,8 @@ public class Clientes {
     public void preUpdate() {
         this.cliActualizadoEn = OffsetDateTime.now();
     }
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cli_usr_id", unique = true)
+    private Usuario usuario;
 }
