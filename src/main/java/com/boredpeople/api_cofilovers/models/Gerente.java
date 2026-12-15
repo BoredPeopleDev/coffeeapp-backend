@@ -1,15 +1,20 @@
 package com.boredpeople.api_cofilovers.models;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "gerentes")
-@Data
+@Getter
+@Setter
+@ToString(onlyExplicitlyIncluded = true)
 public class Gerente {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "ger_id")
+    @ToString.Include
     private Long id;
 
     @Column(name = "ger_caf_id", nullable = false)

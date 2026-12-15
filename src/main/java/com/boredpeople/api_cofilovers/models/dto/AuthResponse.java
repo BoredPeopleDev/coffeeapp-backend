@@ -6,5 +6,15 @@ public record AuthResponse(UUID id,
                            String mensaje,
                            String nombre,
                            String correo,
-                           String rol) {
+                           String rol,
+                           String accessToken,
+                           String tokenType,
+                           long expiresIn
+
+) {
+
+    @Override
+    public String toString() {
+        return "AuthResponse[accessToken=REDACTED]";
+    }
 }

@@ -1,4 +1,7 @@
+# Archivos temporales de revision de codigo
+/backend-recompensas.txt
 **/application-local.properties
+/src/main/resources/db/migration/
 .env
 HELP.md
 target/

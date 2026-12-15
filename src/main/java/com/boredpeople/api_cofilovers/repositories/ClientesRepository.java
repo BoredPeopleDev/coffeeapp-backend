@@ -23,7 +23,6 @@ public interface ClientesRepository extends JpaRepository<Clientes, UUID> {
     boolean existsByCliCorreo(String cliCorreo);
 
     //Regresa informacion para mapearla en el apartado de pefil
-    @Query(value = "SELECT * FROM getclientinfo(:clienteId)", nativeQuery = true)
+    @Query(value = "SELECT * FROM public.getclientinfo(:clienteId)", nativeQuery = true)
     Optional<LealtadClientInfoResponse> findLealtadByClienteId(@Param("clienteId") UUID clienteId);
-
 }
