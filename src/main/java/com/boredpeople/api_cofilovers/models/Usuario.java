@@ -8,15 +8,18 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "usuarios")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
+@ToString(onlyExplicitlyIncluded = true)
 public class Usuario {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     @Column(name = "usr_id")
+    @ToString.Include
     private UUID id;
 
     @ManyToOne(fetch = FetchType.EAGER)
@@ -34,6 +37,7 @@ public class Usuario {
 
     @Builder.Default
     @Column(name = "usr_activo", nullable = false)
+    @ToString.Include
     private String activo = "T";
 
     @Column(name = "usr_eliminado_en")
