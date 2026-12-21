@@ -57,12 +57,16 @@ public class SecurityConfig {
 
                         // Consultas del gerente
                         .requestMatchers(HttpMethod.GET, "/gerentes/sucursales", "/gerentes/sucursales/*/empleados", "/gerentes/turnos/activos").hasRole("GERENTE")
-
+                        // Consultas del supervisor
+                        .requestMatchers(HttpMethod.GET, "/supervisores/empleados").hasRole("SUPERVISOR")
+                        // Apertura de turnos por el supervisor
+                        .requestMatchers(HttpMethod.POST, "/supervisores/turnos/abrir").hasRole("SUPERVISOR")
                         // Apertura y cierre de turnos por el gerente
                         .requestMatchers(HttpMethod.POST, "/gerentes/turnos/abrir", "/gerentes/turnos/*/cerrar").hasRole("GERENTE")
 
                         // Cierre de turno por el empleado
-                        .requestMatchers(HttpMethod.POST, "/empleados/turnos/cerrar").hasRole("EMPLEADO")
+                        // Cierre de turno por el empleado
+                        .requestMatchers(HttpMethod.POST, "/empleados/turnos/cerrar", "/empleados/turnos/cerrar-nip").hasRole("EMPLEADO")
 
                         // Consultar turno actual del empleado
                         .requestMatchers(HttpMethod.GET, "/empleados/turnos/actual").hasRole("EMPLEADO")

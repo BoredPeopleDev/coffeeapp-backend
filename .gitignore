@@ -1,4 +1,5 @@
 # Archivos temporales de revision de codigo
+.run
 /backend-recompensas.txt
 **/application-local.properties
 /src/main/resources/db/migration/

@@ -1,13 +1,10 @@
 package com.boredpeople.api_cofilovers.repositories;
 
-import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoResultado;
-import com.boredpeople.api_cofilovers.models.dto.CerrarTurnoResponse;
-import com.boredpeople.api_cofilovers.models.dto.EmpleadoSucursalResponse;
-import com.boredpeople.api_cofilovers.models.dto.SucursalGerenteResponse;
-import com.boredpeople.api_cofilovers.models.dto.TurnoActivoResponse;
+import com.boredpeople.api_cofilovers.models.dto.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
+import com.boredpeople.api_cofilovers.models.dto.CerrarTurnoNipResultado;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -19,7 +16,6 @@ import java.util.UUID;
 public class TurnosRepository {
 
     private final JdbcClient jdbcClient;
-
 
     // =====================================================
     // 1. Abrir turno de empleado
@@ -48,7 +44,6 @@ public class TurnosRepository {
         )).single();
     }
 
-
     // =====================================================
     // 2. Cerrar turno de empleado
     // =====================================================
@@ -74,7 +69,6 @@ public class TurnosRepository {
         )).single();
     }
 
-
     // =====================================================
     // 3. Obtener empleados de una sucursal
     // =====================================================
@@ -93,7 +87,6 @@ public class TurnosRepository {
 
         )).list();
     }
-
 
     // =====================================================
     // 4. Obtener identificador de acceso del empleado
@@ -116,7 +109,6 @@ public class TurnosRepository {
                 """).param("usuarioEmpleadoId", usuarioEmpleadoId).query(String.class).optional();
     }
 
-
     // =====================================================
     // 5. Obtener sucursales del gerente
     // =====================================================
@@ -134,7 +126,6 @@ public class TurnosRepository {
 
         )).list();
     }
-
 
     // =====================================================
     // 6. Obtener turnos activos del gerente
@@ -159,8 +150,8 @@ public class TurnosRepository {
     }
 
     // =====================================================
-// 7. Obtener turno actual del empleado
-// =====================================================
+    // 7. Obtener turno actual del empleado
+    // =====================================================
 
     public Optional<TurnoActivoResponse> obtenerTurnoActualEmpleado(UUID usuarioEmpleadoId, Long turnoId, Long sucursalId) {
 
@@ -180,5 +171,69 @@ public class TurnosRepository {
                 rs.getObject("gerenteId", Long.class), rs.getObject("fechaInicio", OffsetDateTime.class), rs.getString("estado")
 
         )).optional();
+    }
+
+    // =====================================================
+    // Obtener empleados de la sucursal del supervisor
+    // =====================================================
+
+    public List<EmpleadoSucursalResponse> obtenerEmpleadosSupervisor(UUID usuarioSupervisorId) {
+
+        return jdbcClient.sql("""
+                SELECT *
+                FROM public.obtener_empleados_supervisor(
+                    CAST(:usuarioSupervisorId AS UUID)
+                )
+                """).param("usuarioSupervisorId", usuarioSupervisorId).query((rs, rowNum) -> new EmpleadoSucursalResponse(
+
+                rs.getObject("empleadoId", Long.class), rs.getString("nombre"), rs.getObject("sucursalId", Long.class), rs.getObject("nipConfigurado", Boolean.class), rs.getObject("turnoActivo", Boolean.class)
+
+        )).list();
+    }
+
+    // =====================================================
+// Abrir turno de empleado desde el supervisor
+// =====================================================
+
+    public AbrirTurnoSupervisorResultado abrirTurnoSupervisor(UUID usuarioSupervisorId, Long empleadoId, String nip) {
+
+        return jdbcClient.sql("""
+                SELECT *
+                FROM public.abrir_turno_supervisor(
+                    CAST(:usuarioSupervisorId AS UUID),
+                    CAST(:empleadoId AS BIGINT),
+                    CAST(:nip AS VARCHAR)
+                )
+                """).param("usuarioSupervisorId", usuarioSupervisorId).param("empleadoId", empleadoId).param("nip", nip).query((rs, rowNum) -> new AbrirTurnoSupervisorResultado(
+
+                rs.getObject("exito", Boolean.class), rs.getString("codigo"), rs.getString("mensaje"),
+
+                rs.getObject("turnoId", Long.class), rs.getObject("empleadoId", Long.class), rs.getObject("usuarioEmpleadoId", UUID.class),
+
+                rs.getString("nombreEmpleado"), rs.getObject("sucursalId", Long.class), rs.getObject("supervisorId", Long.class),
+
+                rs.getObject("fechaInicio", OffsetDateTime.class), rs.getObject("intentosRestantes", Integer.class), rs.getObject("bloqueadoHasta", OffsetDateTime.class)
+
+        )).single();
+    }
+    // =====================================================
+// Cerrar turno de empleado mediante NIP
+// =====================================================
+
+    public CerrarTurnoNipResultado cerrarTurnoNip(UUID usuarioEmpleadoId, Long turnoId, Long sucursalId, String nip) {
+
+        return jdbcClient.sql("""
+                SELECT *
+                FROM public.cerrar_turno_empleado_nip(
+                    CAST(:usuarioEmpleadoId AS UUID),
+                    CAST(:turnoId AS BIGINT),
+                    CAST(:sucursalId AS BIGINT),
+                    CAST(:nip AS VARCHAR)
+                )
+                """).param("usuarioEmpleadoId", usuarioEmpleadoId).param("turnoId", turnoId).param("sucursalId", sucursalId).param("nip", nip).query((rs, rowNum) -> new CerrarTurnoNipResultado(
+
+                rs.getObject("exito", Boolean.class), rs.getString("codigo"), rs.getString("mensaje"), rs.getObject("turnoId", Long.class), rs.getObject("empleadoId", Long.class), rs.getObject("sucursalId", Long.class), rs.getObject("fechaInicio", OffsetDateTime.class), rs.getObject("fechaFin", OffsetDateTime.class), rs.getString("estado"), rs.getObject("intentosRestantes", Integer.class), rs.getObject("bloqueadoHasta", OffsetDateTime.class)
+
+        )).single();
     }
 }

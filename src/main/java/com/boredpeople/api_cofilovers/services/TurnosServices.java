@@ -12,6 +12,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import com.boredpeople.api_cofilovers.models.dto.TurnoActivoResponse;
+import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoSupervisorRequest;
+import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoSupervisorResponse;
+import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoSupervisorResultado;
+import com.boredpeople.api_cofilovers.models.dto.CerrarTurnoNipResultado;
 
 import java.util.List;
 import java.util.UUID;
@@ -23,7 +27,6 @@ public class TurnosServices {
     private final TurnosRepository turnosRepository;
 
     private final TurnosTransactionService turnosTransactionService;
-
 
     // =====================================================
     // 1. Abrir turno
@@ -58,7 +61,6 @@ public class TurnosServices {
         return apertura.response();
     }
 
-
     // =====================================================
     // 2. Cerrar turno
     // =====================================================
@@ -73,7 +75,7 @@ public class TurnosServices {
 
                 case "INVALID_PARAMETERS" -> HttpStatus.BAD_REQUEST;
 
-                case "SHIFT_ACCESS_DENIED" -> HttpStatus.FORBIDDEN;
+                case "SHIFT_ACCESS_DENIED", "PIN_REQUIRED" -> HttpStatus.FORBIDDEN;
 
                 case "SHIFT_NOT_FOUND" -> HttpStatus.NOT_FOUND;
 
@@ -88,7 +90,6 @@ public class TurnosServices {
         return resultado;
     }
 
-
     // =====================================================
     // 3. Obtener empleados de una sucursal
     // =====================================================
@@ -102,7 +103,6 @@ public class TurnosServices {
 
         return turnosRepository.obtenerEmpleadosPorSucursal(usuarioGerenteId, sucursalId);
     }
-
 
     // =====================================================
     // 4. Obtener sucursales del gerente
@@ -129,5 +129,85 @@ public class TurnosServices {
     public TurnoActivoResponse obtenerTurnoActualEmpleado(UUID usuarioEmpleadoId, Long turnoId, Long sucursalId) {
 
         return turnosRepository.obtenerTurnoActualEmpleado(usuarioEmpleadoId, turnoId, sucursalId).orElseThrow(() -> new BusinessException(HttpStatus.FORBIDDEN, "INVALID_OPERATIONAL_SHIFT", "El turno operativo no es valido o ya fue finalizado"));
+    }
+
+    // =====================================================
+    // Obtener empleados de la sucursal del supervisor
+    // =====================================================
+
+    public List<EmpleadoSucursalResponse> obtenerEmpleadosSupervisor(UUID usuarioSupervisorId) {
+
+        List<EmpleadoSucursalResponse> empleados = turnosRepository.obtenerEmpleadosSupervisor(usuarioSupervisorId);
+
+        if (empleados.isEmpty()) {
+
+            throw new BusinessException(HttpStatus.FORBIDDEN, "SUPERVISOR_ACCESS_DENIED", "El supervisor no tiene una sucursal disponible.");
+        }
+
+        return empleados.stream().filter(empleado -> empleado.empleadoId() != null).toList();
+    }
+
+    // =====================================================
+// Abrir turno desde el supervisor
+// =====================================================
+
+    public AbrirTurnoSupervisorResponse abrirTurnoSupervisor(UUID usuarioSupervisorId, AbrirTurnoSupervisorRequest request) {
+
+        var apertura = turnosTransactionService.abrirTurnoSupervisor(usuarioSupervisorId, request);
+
+        AbrirTurnoSupervisorResultado resultado = apertura.resultado();
+
+        if (!Boolean.TRUE.equals(resultado.exito())) {
+
+            HttpStatus status = switch (resultado.codigo()) {
+
+                case "INVALID_PARAMETERS" -> HttpStatus.BAD_REQUEST;
+
+                case "SUPERVISOR_ACCESS_DENIED", "INVALID_PIN" -> HttpStatus.FORBIDDEN;
+
+                case "EMPLOYEE_NOT_AVAILABLE" -> HttpStatus.NOT_FOUND;
+
+                case "PIN_NOT_CONFIGURED", "ACTIVE_SHIFT_EXISTS" -> HttpStatus.CONFLICT;
+
+                case "PIN_BLOCKED" -> HttpStatus.TOO_MANY_REQUESTS;
+
+                default -> HttpStatus.INTERNAL_SERVER_ERROR;
+            };
+
+            throw new BusinessException(status, resultado.codigo(), resultado.mensaje());
+        }
+
+        return apertura.response();
+    }
+
+    // =====================================================
+// Cerrar turno mediante NIP
+// =====================================================
+
+    public CerrarTurnoNipResultado cerrarTurnoNip(UUID usuarioEmpleadoId, Long turnoId, Long sucursalId, String nip) {
+
+        CerrarTurnoNipResultado resultado = turnosTransactionService.cerrarTurnoNip(usuarioEmpleadoId, turnoId, sucursalId, nip);
+
+        if (!Boolean.TRUE.equals(resultado.exito())) {
+
+            HttpStatus status = switch (resultado.codigo()) {
+
+                case "INVALID_PARAMETERS" -> HttpStatus.BAD_REQUEST;
+
+                case "SHIFT_ACCESS_DENIED", "INVALID_PIN" -> HttpStatus.FORBIDDEN;
+
+                case "SHIFT_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+
+                case "SHIFT_ALREADY_CLOSED", "PIN_NOT_REQUIRED", "PIN_NOT_CONFIGURED" -> HttpStatus.CONFLICT;
+
+                case "PIN_BLOCKED" -> HttpStatus.TOO_MANY_REQUESTS;
+
+                default -> HttpStatus.INTERNAL_SERVER_ERROR;
+            };
+
+            throw new BusinessException(status, resultado.codigo(), resultado.mensaje());
+        }
+
+        return resultado;
     }
 }

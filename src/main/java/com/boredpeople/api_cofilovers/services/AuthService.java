@@ -1,6 +1,5 @@
 package com.boredpeople.api_cofilovers.services;
 
-
 import com.boredpeople.api_cofilovers.models.*;
 import com.boredpeople.api_cofilovers.models.dto.*;
 import com.boredpeople.api_cofilovers.repositories.*;
@@ -30,12 +29,14 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final JwtProperties jwtProperties;
+    private final SupervisorRepository supervisorRepository;
 
     public AuthResponse login(LoginRequest request) {
 
         String identificador = request.correo().trim().toLowerCase(Locale.ROOT);
 
-        Usuario usuario = usuarioRepository.findByIdentificadorIgnoreCaseAndEliminadoEnIsNull(identificador).orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+        Usuario usuario = usuarioRepository.findByIdentificadorIgnoreCaseAndEliminadoEnIsNull(identificador)
+                .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
 
         // Validar contraseña
         if (!passwordEncoder.matches(request.password(), usuario.getPasswordHash())) {
@@ -62,7 +63,8 @@ public class AuthService {
 
             case "CLIENTE" -> {
 
-                Clientes cliente = clientesRepository.findByUsuarioId(usuario.getId()).orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
+                Clientes cliente = clientesRepository.findByUsuarioId(usuario.getId())
+                        .orElseThrow(() -> new BadCredentialsException("Credenciales inválidas"));
 
                 if (!"T".equals(cliente.getCliActivo()) || cliente.getCliEliminadoEn() != null) {
 
@@ -74,13 +76,29 @@ public class AuthService {
             }
 
             case "ADMIN" ->
-                    nombreMostrar = administradorRepository.findByUsuarioId(usuario.getId()).map(Administrador::getNombre).orElse(usuario.getIdentificador());
+                nombreMostrar = administradorRepository.findByUsuarioId(usuario.getId()).map(Administrador::getNombre)
+                        .orElse(usuario.getIdentificador());
 
             case "GERENTE" ->
-                    nombreMostrar = gerenteRepository.findByUsuarioId(usuario.getId()).map(Gerente::getNombre).orElse(usuario.getIdentificador());
+                nombreMostrar = gerenteRepository.findByUsuarioId(usuario.getId()).map(Gerente::getNombre)
+                        .orElse(usuario.getIdentificador());
 
             case "EMPLEADO" ->
-                    nombreMostrar = empleadoRepository.findByUsuarioId(usuario.getId()).map(Empleados::getNombre).orElse(usuario.getIdentificador());
+                nombreMostrar = empleadoRepository.findByUsuarioId(usuario.getId()).map(Empleados::getNombre)
+                        .orElse(usuario.getIdentificador());
+            case "SUPERVISOR" -> {
+
+                supervisorRepository
+                        .findByUsuarioIdAndEliminadoEnIsNull(
+                                usuario.getId())
+                        .orElseThrow(() -> new BadCredentialsException(
+                                "Credenciales inválidas"));
+
+                nombreMostrar = usuario.getNombre() != null
+                        && !usuario.getNombre().isBlank()
+                                ? usuario.getNombre()
+                                : usuario.getIdentificador();
+            }
 
             default -> throw new BadCredentialsException("Credenciales inválidas");
         }
@@ -110,11 +128,13 @@ public class AuthService {
             throw new IllegalArgumentException("El correo ya está registrado");
         }
 
-        Rol rolCliente = rolRepository.findByNombre("CLIENTE").orElseThrow(() -> new IllegalStateException("Rol CLIENTE no configurado en BD"));
+        Rol rolCliente = rolRepository.findByNombre("CLIENTE")
+                .orElseThrow(() -> new IllegalStateException("Rol CLIENTE no configurado en BD"));
 
         String hash = passwordEncoder.encode(request.password());
 
-        Usuario usuarioGuardado = usuarioRepository.save(Usuario.builder().rol(rolCliente).nombre(nombreLimpio).identificador(correoLimpio).passwordHash(hash).build());
+        Usuario usuarioGuardado = usuarioRepository.save(Usuario.builder().rol(rolCliente).nombre(nombreLimpio)
+                .identificador(correoLimpio).passwordHash(hash).build());
 
         Clientes nuevoCliente = new Clientes();
         nuevoCliente.setUsuario(usuarioGuardado);
@@ -126,8 +146,7 @@ public class AuthService {
         Clientes clienteGuardado = clientesRepository.save(nuevoCliente);
 
         String accessToken = jwtService.generateAccessToken(
-                usuarioGuardado
-        );
+                usuarioGuardado);
 
         return new AuthResponse(
 
@@ -142,6 +161,5 @@ public class AuthService {
 
         );
     }
-
 
 }
