@@ -16,6 +16,10 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import com.boredpeople.api_cofilovers.models.dto.TurnoActivoResponse;
+import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoSupervisorRequest;
+import com.boredpeople.api_cofilovers.models.dto.AbrirTurnoSupervisorResponse;
+import com.boredpeople.api_cofilovers.models.dto.CerrarTurnoNipRequest;
+import com.boredpeople.api_cofilovers.models.dto.CerrarTurnoNipResultado;
 
 import java.util.List;
 import java.util.UUID;
@@ -26,8 +30,8 @@ public class TurnosController {
 
     private final TurnosServices turnosService;
     // =====================================================
-// Obtener sucursal de la sesión operativa
-// =====================================================
+    // Obtener sucursal de la sesión operativa
+    // =====================================================
 
     private Long obtenerSucursalId(Jwt jwt) {
 
@@ -41,7 +45,6 @@ public class TurnosController {
         return numero.longValue();
     }
 
-
     // =====================================================
     // 1. Obtener empleados por sucursal
     // =====================================================
@@ -53,7 +56,6 @@ public class TurnosController {
 
         return ResponseEntity.ok(turnosService.obtenerEmpleadosPorSucursal(usuarioGerenteId, sucursalId));
     }
-
 
     // =====================================================
     // 2. Abrir turno
@@ -69,7 +71,6 @@ public class TurnosController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-
     // =====================================================
     // 3. Cerrar turno desde el gerente
     // =====================================================
@@ -81,7 +82,6 @@ public class TurnosController {
 
         return ResponseEntity.ok(turnosService.cerrarTurno(usuarioGerenteId, turnoId));
     }
-
 
     // =====================================================
     // 4. Cerrar turno desde el empleado
@@ -97,7 +97,6 @@ public class TurnosController {
         return ResponseEntity.ok(turnosService.cerrarTurno(usuarioEmpleadoId, turnoId));
     }
 
-
     // =====================================================
     // 5. Obtener sucursales del gerente
     // =====================================================
@@ -111,7 +110,6 @@ public class TurnosController {
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(sucursales);
     }
-
 
     // =====================================================
     // 6. Obtener UUID del usuario autenticado
@@ -133,7 +131,6 @@ public class TurnosController {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_TOKEN_SUBJECT", "El identificador de la sesión no es válido");
         }
     }
-
 
     // =====================================================
     // 7. Obtener turno desde el JWT operativo
@@ -159,7 +156,6 @@ public class TurnosController {
 
         throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_SHIFT_TOKEN", "La sesión no contiene un turno válido");
     }
-
 
     // =====================================================
     // Obtener turnos activos del gerente
@@ -191,5 +187,53 @@ public class TurnosController {
         TurnoActivoResponse turno = turnosService.obtenerTurnoActualEmpleado(usuarioEmpleadoId, turnoId, sucursalId);
 
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(turno);
+    }
+    // =====================================================
+    // Obtener empleados de la sucursal del supervisor
+    // =====================================================
+
+    @GetMapping("/supervisores/empleados")
+    public ResponseEntity<List<EmpleadoSucursalResponse>> obtenerEmpleadosSupervisor(@AuthenticationPrincipal Jwt jwt) {
+
+        UUID usuarioSupervisorId = obtenerUsuarioId(jwt);
+
+        List<EmpleadoSucursalResponse> empleados = turnosService.obtenerEmpleadosSupervisor(usuarioSupervisorId);
+
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(empleados);
+    }
+
+    // =====================================================
+// Abrir turno desde el supervisor
+// =====================================================
+
+    @PostMapping("/supervisores/turnos/abrir")
+    public ResponseEntity<AbrirTurnoSupervisorResponse> abrirTurnoSupervisor(
+
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody AbrirTurnoSupervisorRequest request) {
+
+        UUID usuarioSupervisorId = obtenerUsuarioId(jwt);
+
+        AbrirTurnoSupervisorResponse response = turnosService.abrirTurnoSupervisor(usuarioSupervisorId, request);
+
+        return ResponseEntity.status(HttpStatus.CREATED).cacheControl(CacheControl.noStore()).body(response);
+    }
+    // =====================================================
+// Cerrar turno de empleado mediante NIP
+// =====================================================
+
+    @PostMapping("/empleados/turnos/cerrar-nip")
+    public ResponseEntity<CerrarTurnoNipResultado> cerrarTurnoEmpleadoNip(
+
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CerrarTurnoNipRequest request) {
+
+        UUID usuarioEmpleadoId = obtenerUsuarioId(jwt);
+
+        Long turnoId = obtenerTurnoId(jwt);
+
+        Long sucursalId = obtenerSucursalId(jwt);
+
+        CerrarTurnoNipResultado resultado = turnosService.cerrarTurnoNip(usuarioEmpleadoId, turnoId, sucursalId, request.nip());
+
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(resultado);
     }
 }
